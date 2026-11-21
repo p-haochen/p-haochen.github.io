@@ -63,7 +63,28 @@ function pitchOf(work) {
 }
 
 /* ---------- sound: one shared engine, off until the visitor turns DSP on ---------- */
-const SND = { on: false, ac: null, out: null, send: null, an: null, buf: null, buses: new Map(), noiseBuffer: null, last: 0, lastPluck: 0, peak: 0, listeners: new Set() };
+const SND = { on: false, ac: null, out: null, send: null, an: null, buf: null, buses: new Map(), noiseBuffer: null, last: 0, lastPluck: 0, peak: 0, listeners: new Set(), views: new Set(), idleTimer: 0 };
+
+// The engine only runs while it can be heard: DSP on, a WORKS view on the page, the tab shown.
+// Otherwise it is suspended once the last sounds (power-down, reverb tail) have rung out.
+const AUDIO_TAIL_MS = 3200;
+const audible = () => SND.on && [...SND.views].some((root) => root.isConnected);
+function settleAudio() {
+	window.clearTimeout(SND.idleTimer);
+	SND.idleTimer = 0;
+	if (!SND.ac || document.hidden) return;
+	if (audible()) { void SND.ac.resume(); return; }
+	SND.idleTimer = window.setTimeout(() => {
+		SND.idleTimer = 0;
+		// Views that left the page without being destroyed are not kept alive here.
+		SND.views.forEach((root) => { if (!root.isConnected) SND.views.delete(root); });
+		if (SND.ac && !audible()) void SND.ac.suspend();
+	}, AUDIO_TAIL_MS);
+}
+/** Called when the WORKS controls leave the page: lets the engine rest once its tail has rung out. */
+export function settleSignalSound() {
+	settleAudio();
+}
 
 function audioInit() {
 	const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -106,6 +127,8 @@ function busOf(cat) {
 	return bus;
 }
 function into(cat) {
+	// A sound always finds the engine running, even if it had been rested.
+	if (SND.ac.state === 'suspended' && !document.hidden) { window.clearTimeout(SND.idleTimer); SND.idleTimer = 0; void SND.ac.resume(); }
 	const node = SND.ac.createGain();
 	node.connect(cat ? busOf(cat).gain : SND.out);
 	return node;
@@ -243,6 +266,7 @@ export function setSignalSound(on) {
 		powerDown();
 		SND.on = false;
 	}
+	settleAudio();
 	SND.listeners.forEach((listener) => listener(SND.on));
 	return SND.on;
 }
@@ -261,8 +285,8 @@ export function signalSoundLevel() {
 
 document.addEventListener('visibilitychange', () => {
 	if (!SND.ac) return;
-	if (document.hidden) void SND.ac.suspend();
-	else if (SND.on) void SND.ac.resume();
+	if (document.hidden) { window.clearTimeout(SND.idleTimer); SND.idleTimer = 0; void SND.ac.suspend(); }
+	else settleAudio();
 });
 
 /* ---------- category displays inside the category nodes ---------- */
@@ -360,6 +384,8 @@ export function createSignalView({ works, view, display, grouped = false, helper
 	const byId = new Map(items.map((item) => [String(item.id), item]));
 	const root = el('div', `works-signal works-signal--${display}`);
 	root.dataset.display = display;
+	SND.views.add(root);
+	if (SND.on && SND.ac && !document.hidden) { window.clearTimeout(SND.idleTimer); SND.idleTimer = 0; void SND.ac.resume(); }
 	const cleanups = [];
 	const listen = (target, type, handler, options) => {
 		target.addEventListener(type, handler, options);
@@ -853,7 +879,9 @@ export function createSignalView({ works, view, display, grouped = false, helper
 		peekState.ax = peekState.px - peekState.ox;
 		peekState.ay = peekState.py - peekState.oy;
 		peek.style.transform = `translate3d(${peekState.ax}px, ${peekState.ay}px, 0)`;
-		peekState.raf = !destroyed && (peekState.on || Math.abs(peekState.tx - peekState.px) + Math.abs(peekState.ty - peekState.py) > 0.5)
+		// Runs only while the preview is still catching up with the pointer; the next pointer move
+		// (showPeek) starts it again.
+		peekState.raf = !destroyed && Math.abs(peekState.tx - peekState.px) + Math.abs(peekState.ty - peekState.py) > 0.5
 			? window.requestAnimationFrame(peekLoop) : 0;
 	}
 	function showPeek(row, x, y) {
@@ -987,6 +1015,8 @@ export function createSignalView({ works, view, display, grouped = false, helper
 		destroy() {
 			if (destroyed) return;
 			destroyed = true;
+			SND.views.delete(root);
+			settleAudio();
 			cleanups.splice(0).forEach((cleanup) => cleanup());
 			resizeObserver?.disconnect();
 			visibilityObserver?.disconnect();

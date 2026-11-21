@@ -234,10 +234,15 @@ function initializeHeroMotion() {
 	let frame = 0;
 	let loading = null;
 
-	// The landing hero is covered while a Portal panel is open (also on deep links).
+	// The phone menu overlay covers the whole screen while it is open.
+	const menus = [...document.querySelectorAll('.wp-block-navigation__responsive-container')];
+	const menuOpen = () => menus.some((menu) => menu.classList.contains('is-menu-open'));
+
+	// The landing hero is covered while a Portal panel or the phone menu is open (also on deep links).
 	function heroVisible() {
 		if (document.hidden || reduceQuery.matches) return false;
 		if (panel instanceof HTMLElement && !panel.hidden) return false;
+		if (menuOpen()) return false;
 		const state = shell instanceof HTMLElement ? shell.dataset.portalShellState : undefined;
 		return state === undefined || state === 'landing' || state === 'closing';
 	}
@@ -263,7 +268,8 @@ function initializeHeroMotion() {
 		} else {
 			stop();
 		}
-		if (reduceQuery.matches) canvas.classList.remove('is-ready');
+		// Reduced motion shows the still photo; turning it off again brings the canvas back.
+		canvas.classList.toggle('is-ready', ready && !reduceQuery.matches);
 	}
 
 	function loadVariant() {
@@ -299,6 +305,7 @@ function initializeHeroMotion() {
 	const observer = new MutationObserver(update);
 	if (panel instanceof HTMLElement) observer.observe(panel, { attributes: true, attributeFilter: ['hidden'] });
 	if (shell instanceof HTMLElement) observer.observe(shell, { attributes: true, attributeFilter: ['data-portal-shell-state'] });
+	menus.forEach((menu) => observer.observe(menu, { attributes: true, attributeFilter: ['class'] }));
 
 	void loadVariant();
 }

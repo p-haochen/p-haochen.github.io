@@ -1,6 +1,6 @@
 import { createPlaylistComponent, playlistTracksForWork } from './playlist-component-01.js';
 import { createMusicCollections } from './music-collections-01.js';
-import { createSignalView, isSignalSoundOn, onSignalSoundChange, setSignalSound, signalSoundLevel } from './works-signal-01.js';
+import { createSignalView, isSignalSoundOn, onSignalSoundChange, setSignalSound, settleSignalSound, signalSoundLevel } from './works-signal-01.js';
 
 const validViews = new Set(['all', 'music', 'live', 'tech']);
 const validSorts = new Set(['curated', 'newest', 'oldest', 'az']);
@@ -1156,7 +1156,10 @@ function enhanceSignalBar(controlsRoot) {
 	const controls = controlsRoot.querySelector('.works-directory__controls') ?? (controlsRoot.matches('.works-directory__controls') ? controlsRoot : null);
 	if (!(controls instanceof HTMLElement)) return null;
 	const existing = enhancedSignalBars.get(controls);
-	if (existing) return existing;
+	if (existing) {
+		if (existing.dsp.isConnected && !existing.meterFrame && !existing.meterTimer) existing.resumeDsp?.();
+		return existing;
+	}
 	controls.classList.add('works-bar');
 	const title = document.createElement('p');
 	title.className = 'works-bar__title';
@@ -1282,22 +1285,46 @@ function enhanceSignalBar(controlsRoot) {
 		search.classList.toggle('has-query', Boolean(query));
 	};
 	const level = dsp.querySelector('.works-bar__dsp-level i');
+	const meterShown = () => level instanceof HTMLElement && (typeof level.checkVisibility === 'function' ? level.checkVisibility() : level.offsetParent !== null);
+	let unsubscribe = () => {};
+	const stopMeter = () => {
+		window.cancelAnimationFrame(bar.meterFrame);
+		window.clearTimeout(bar.meterTimer);
+		bar.meterFrame = 0;
+		bar.meterTimer = 0;
+	};
 	const syncDsp = (on) => {
 		dsp.setAttribute('aria-pressed', String(on));
 		dsp.querySelector('.works-bar__dsp-text').textContent = on ? 'DSP ON' : 'DSP OFF';
-		window.cancelAnimationFrame(bar.meterFrame);
+		stopMeter();
 		const meter = () => {
+			bar.meterFrame = 0;
+			bar.meterTimer = 0;
+			// The bar left the page (WORKS closed): stop for good. A later bar has its own meter.
+			if (!dsp.isConnected) { unsubscribe(); settleSignalSound(); return; }
+			// The meter is hidden on phones and while the tab is hidden: look again later instead
+			// of reading the level every frame.
+			if (document.hidden || !meterShown()) {
+				if (isSignalSoundOn()) bar.meterTimer = window.setTimeout(meter, 500);
+				return;
+			}
 			const value = signalSoundLevel();
 			level.style.transform = `scaleY(${Math.max(0.04, value).toFixed(3)})`;
-			bar.meterFrame = isSignalSoundOn() || value > 0.05 ? window.requestAnimationFrame(meter) : 0;
+			if (isSignalSoundOn() || value > 0.05) bar.meterFrame = window.requestAnimationFrame(meter);
 		};
 		meter();
 	};
-	syncDsp(isSignalSoundOn());
-	const unsubscribe = onSignalSoundChange((on) => {
-		if (!dsp.isConnected) { unsubscribe(); return; }
-		syncDsp(on);
-	});
+	const subscribe = () => {
+		unsubscribe();
+		const off = onSignalSoundChange((on) => {
+			if (!dsp.isConnected) { stopMeter(); unsubscribe(); return; }
+			syncDsp(on);
+		});
+		unsubscribe = () => { off(); unsubscribe = () => {}; };
+	};
+	// A bar put back on the page (the same element again) picks its meter up again.
+	bar.resumeDsp = () => { subscribe(); syncDsp(isSignalSoundOn()); };
+	bar.resumeDsp();
 	enhancedSignalBars.set(controls, bar);
 	return bar;
 }

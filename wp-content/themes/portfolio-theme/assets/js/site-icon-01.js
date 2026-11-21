@@ -223,7 +223,7 @@
 (() => {
 	'use strict';
 	const E = window.HAO_ENGINE;
-	if (!E || E.reduceMotion.matches) return;
+	if (!E) return;
 
 	// One live icon link; the static ones stay as the fallback until the first frame is drawn.
 	const live = document.createElement('link');
@@ -232,7 +232,6 @@
 	live.id = 'portfolio-live-icon';
 	let started = false;
 	const draw = () => {
-		if (document.hidden) return;
 		live.href = `data:image/svg+xml,${encodeURIComponent(E.svg())}`;
 		if (!started) {
 			started = true;
@@ -240,14 +239,36 @@
 			document.head.append(live);
 		}
 	};
-	window.setInterval(draw, 100);
-	draw();
+
+	// The icon redraws every 100 ms only while someone is around: it holds its last frame once
+	// the page has been idle long enough to settle into the quiet trace (and no music plays),
+	// while the tab is hidden, and under reduced motion. Any input, playback or page switch
+	// brings it back.
+	const SETTLE_MS = 22000;
+	let timer = 0;
+	let awakeAt = performance.now();
+	const tick = () => {
+		if (document.hidden || E.reduceMotion.matches || (!E.playing && performance.now() - awakeAt > SETTLE_MS)) {
+			window.clearInterval(timer);
+			timer = 0;
+			return;
+		}
+		draw();
+	};
+	const wakeUp = () => {
+		awakeAt = performance.now();
+		if (timer || document.hidden || E.reduceMotion.matches) return;
+		timer = window.setInterval(tick, 100);
+		tick();
+	};
+	if (!E.reduceMotion.matches) wakeUp();
+	E.reduceMotion.addEventListener?.('change', () => { if (!E.reduceMotion.matches) wakeUp(); });
 
 	// play / pause: the pop-up player marks itself .is-playing
 	const watchPlayer = () => {
 		const capsule = document.querySelector('[data-music-capsule]');
 		if (!(capsule instanceof HTMLElement)) return false;
-		const sync = () => E.setPlaying(capsule.classList.contains('is-playing') && !capsule.hidden);
+		const sync = () => { E.setPlaying(capsule.classList.contains('is-playing') && !capsule.hidden); wakeUp(); };
 		new MutationObserver(sync).observe(capsule, { attributes: true, attributeFilter: ['class', 'hidden'] });
 		sync();
 		return true;
@@ -261,13 +282,13 @@
 		let last = current();
 		new MutationObserver(() => {
 			const now = current();
-			if (now && now !== last) E.page(now.split(/\s+/)[0]);
+			if (now && now !== last) { E.page(now.split(/\s+/)[0]); wakeUp(); }
 			last = now;
 		}).observe(header, { subtree: true, attributes: true, attributeFilter: ['aria-current'] });
 	}
 
 	// click: a pluck where the pointer went down
-	document.addEventListener('pointerdown', (event) => E.pluck(Math.min(1, Math.max(0, event.clientX / Math.max(1, window.innerWidth)))), { passive: true });
+	document.addEventListener('pointerdown', (event) => { E.pluck(Math.min(1, Math.max(0, event.clientX / Math.max(1, window.innerWidth)))); wakeUp(); }, { passive: true });
 
 	// scroll (the window or the Portal's own scroller): the wave runs with it
 	const positions = new WeakMap();
@@ -277,13 +298,13 @@
 		const top = target.scrollTop;
 		const before = positions.get(target);
 		positions.set(target, top);
-		if (before != null) E.scroll((top - before) * 0.5);
+		if (before != null) { E.scroll((top - before) * 0.5); wakeUp(); }
 	}, { capture: true, passive: true });
 
 	// coming back to the tab, and first arrival
-	document.addEventListener('visibilitychange', () => { if (!document.hidden) E.wake(); });
+	document.addEventListener('visibilitychange', () => { if (!document.hidden) { E.wake(); wakeUp(); } });
 	E.wake();
 
 	// any input keeps it awake
-	['pointermove', 'keydown', 'touchstart', 'wheel'].forEach((type) => window.addEventListener(type, () => E.input(), { passive: true }));
+	['pointermove', 'keydown', 'touchstart', 'wheel'].forEach((type) => window.addEventListener(type, () => { E.input(); wakeUp(); }, { passive: true }));
 })();

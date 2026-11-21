@@ -26,6 +26,13 @@ const RINGS = [[0, 12, 0], [30, 8, 22.5], [60, 4, 45], [90, 1, 0]];
 const TRAVEL = 2800; // ms for a wavefront to reach the listener
 const rand = (a, b) => a + Math.random() * (b - a);
 const FLOOR = -0.34;
+// Frame pacing: every display frame while the visitor drags, hovers or moves over the rig;
+// about 30 fps for the slow idle drift; about 10 fps behind the open form.
+const IDLE_MS = 33;
+const WRITING_MS = 100;
+const ACTIVE_FOR = 1200; // ms after the last pointer move that still count as interacting
+// Touch screens are 3x; the thin arcs stay sharp at 1.5x with far fewer pixels to fill.
+const DPR_CAP = window.matchMedia('(pointer: coarse)').matches ? 1.5 : 2;
 
 // World: x right, y up, z toward the viewer; the listener faces -z.
 function dir(az, el) {
@@ -129,7 +136,7 @@ function initField(root) {
 	const state = {
 		raf: 0, running: false, visible: true, last: 0, speed: 1, t: 0,
 		yaw: Math.PI - 0.4, pitch: 0.5, vy: 0, vp: 0, flash: 0,
-		pointer: null, hoverIdx: -1, drag: null, half: 28,
+		pointer: null, hoverIdx: -1, drag: null, half: 28, movedAt: -Infinity,
 		gain: RIG.map(() => 0.5),
 	};
 	fields.set(root, state);
@@ -158,7 +165,7 @@ function initField(root) {
 	}
 
 	function draw(dt, w, h) {
-		const dpr = Math.min(window.devicePixelRatio || 1, 2);
+		const dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP);
 		const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
 		if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -289,14 +296,23 @@ function initField(root) {
 		const hovered = wrap.querySelector('.contact-node:hover, .contact-node:focus-visible');
 		state.hoverIdx = hovered ? nodes.indexOf(hovered) : -1;
 	}
+	function interacting(time) {
+		return Boolean(state.drag?.active) || state.hoverIdx >= 0
+			|| Math.abs(state.vy) > 0.00002 || Math.abs(state.vp) > 0.00002
+			|| time - state.movedAt < ACTIVE_FOR;
+	}
 	function loop(time) {
 		if (!state.running) return;
 		if (!root.isConnected) { teardown(); return; }
-		const dt = state.last ? Math.min(40, time - state.last) : 16; state.last = time;
-		readHover();
-		state.speed += ((root.classList.contains('is-writing') ? 0.2 : 1) - state.speed) * Math.min(1, dt / 250);
-		frame(dt * state.speed);
 		state.raf = requestAnimationFrame(loop);
+		readHover();
+		const writing = root.classList.contains('is-writing');
+		const interval = writing && state.speed < 0.25 ? WRITING_MS : interacting(time) ? 0 : IDLE_MS;
+		if (state.last && time - state.last < interval - 2) return;
+		// Time-based motion: a slower frame rate moves the same distance per second.
+		const dt = state.last ? Math.min(interval > IDLE_MS ? 120 : 40, time - state.last) : 16; state.last = time;
+		state.speed += ((writing ? 0.2 : 1) - state.speed) * Math.min(1, dt / 250);
+		frame(dt * state.speed);
 	}
 	function play() {
 		if (state.running || reduceMotion.matches || document.hidden || !state.visible) return;
@@ -332,6 +348,7 @@ function initField(root) {
 		const p = local(event);
 		if (state.drag?.active) { state.drag.dx += p.x - state.drag.x; state.drag.dy += p.y - state.drag.y; state.drag.x = p.x; state.drag.y = p.y; }
 		state.pointer = p;
+		state.movedAt = event.timeStamp || performance.now();
 		stillFrame();
 	};
 	const onPointerLeave = () => { if (!state.drag?.active) state.pointer = null; stillFrame(); };
