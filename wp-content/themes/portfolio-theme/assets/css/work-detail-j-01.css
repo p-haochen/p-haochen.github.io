@@ -1275,6 +1275,17 @@ body.single-portfolio_work .work-detail--j .work-detail__aside {
 	transition: opacity .2s, transform .2s;
 }
 
+/* AWARD row: a long award name can wrap, so the mark follows its last word. */
+.work-detail--j .work-detail__award-link {
+	display: inline;
+}
+
+.work-detail--j .work-detail__award-link .work-detail__website-icon {
+	display: inline-block;
+	margin-left: .4em;
+	vertical-align: -.05em;
+}
+
 .work-detail--j .work-detail__website-link:hover,
 .work-detail--j .work-detail__website-link:focus-visible {
 	color: var(--wd-ink);
