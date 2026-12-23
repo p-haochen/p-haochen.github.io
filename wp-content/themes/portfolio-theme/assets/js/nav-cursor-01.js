@@ -4,11 +4,11 @@
  * The resting cursor is pure CSS (home-photo-draft-01.css, on the label of the item that carries
  * aria-current="page"). This module only adds the switch motion, watching the aria-current that
  * home-portal-panels-01.js already maintains: the cursor steps across from the previous page to the
- * new one, and the new page's name decodes out of terminal noise. Visible text only; each link keeps
- * its real name as aria-label so assistive technology never hears the noise.
+ * new one, and a sound wave draws the new page's name (text-transition-01.js). Visible text only; each
+ * link keeps its real name as aria-label, so assistive technology never meets the split letters.
  */
-const NOISE = '01<>/#%_=+*';
-const DECODE_MS = 380;
+import { isTextPlaying, playText } from './text-transition-01.js';
+
 const STEP_MS = 350;
 const STEPS = 6;
 
@@ -25,7 +25,6 @@ function init() {
 	if (links.length === 0) return;
 
 	for (const { anchor, label } of links) {
-		label.dataset.navCursorText = label.textContent;
 		if (!anchor.hasAttribute('aria-label')) anchor.setAttribute('aria-label', label.textContent.trim());
 	}
 
@@ -40,17 +39,17 @@ function init() {
 		current = next;
 		if (next === null || reduceMotion.matches) return;
 		if (previous !== null) moveCursor(previous, next);
-		decode(next.label);
+		playText(next.label);
 	});
 	for (const { anchor } of links) observer.observe(anchor, { attributes: true, attributeFilter: ['aria-current'] });
 
-	// On the homepage (no panel open) hovering a page types its name: the cursor sweeps across the
-	// label (CSS) while the letters decode behind it, then it blinks after the word.
+	// On the homepage (no panel open) hovering a page types its name: the cursor crosses the label
+	// (CSS) at the front of the wave, the letters stay behind it, then it blinks after the word.
 	const onHome = () => !['open', 'opening'].includes(shell.dataset.portalShellState ?? '');
 	for (const { anchor, label } of links) {
 		const type = () => {
-			if (reduceMotion.matches || !onHome() || 'navCursorDecode' in label.dataset) return;
-			decode(label);
+			if (reduceMotion.matches || !onHome() || isTextPlaying(label)) return;
+			playText(label);
 		};
 		anchor.addEventListener('pointerenter', (event) => { if (event.pointerType === 'mouse') type(); });
 		anchor.addEventListener('focus', () => { if (anchor.matches(':focus-visible')) type(); });
@@ -93,40 +92,6 @@ function init() {
 			{ duration: STEP_MS, easing: `steps(${STEPS})`, fill: 'forwards' }
 		);
 		moveTimer = window.setTimeout(finishMove, STEP_MS);
-	}
-
-	function decode(label) {
-		const text = label.dataset.navCursorText ?? label.textContent;
-		const chars = [...text];
-		const t0 = performance.now();
-		label.dataset.navCursorDecode = String(t0);
-		// Noise glyphs are not the name's width; hold the label's width so neither the cursor nor the
-		// neighbouring items move while it decodes.
-		if (!label.style.width) {
-			const width = label.getBoundingClientRect().width;
-			if (width > 0) {
-				label.style.width = `${width}px`;
-				label.style.flexShrink = '0';
-				label.style.whiteSpace = 'nowrap';
-			}
-		}
-		const step = (now) => {
-			if (label.dataset.navCursorDecode !== String(t0)) return;
-			const k = Math.min(1, (now - t0) / DECODE_MS);
-			const settled = Math.floor(k * chars.length);
-			label.textContent = k >= 1
-				? text
-				: chars.map((c, i) => (i < settled || c === ' ' ? c : NOISE[(Math.random() * NOISE.length) | 0])).join('');
-			if (k < 1) {
-				window.requestAnimationFrame(step);
-				return;
-			}
-			delete label.dataset.navCursorDecode;
-			label.style.removeProperty('width');
-			label.style.removeProperty('flex-shrink');
-			label.style.removeProperty('white-space');
-		};
-		window.requestAnimationFrame(step);
 	}
 }
 

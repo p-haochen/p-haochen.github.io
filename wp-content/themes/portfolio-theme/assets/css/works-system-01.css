@@ -574,6 +574,63 @@
 	gap: 0.35rem 0.5rem;
 }
 
+/* STYLE: one column per family. A genre is a line of text, its sub-genres stand below it, one step in
+   along a thin rule (EDM, TECHNO, TRIBAL TECHNO). Columns are as wide as their words need. */
+.works-filter-panel__families {
+	display: flex;
+	align-items: flex-start;
+	gap: 1.5rem;
+	padding-top: 0.5rem;
+}
+
+.works-filter-panel__families > .works-filter-panel__group:not([hidden]) {
+	display: block;
+	flex: 1 1 auto;
+	padding: 0;
+}
+
+.works-filter-panel__families .works-filter-panel__group-title {
+	padding: 0 0 0.625rem;
+	border-bottom: 1px solid color-mix(in srgb, var(--wp--preset--color--portal-muted) 30%, transparent);
+	margin-bottom: 0.375rem;
+}
+
+.works-filter-panel__families .works-filter-panel__options {
+	display: block;
+}
+
+.works-filter-panel__genres {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.works-filter-panel__genres .works-filter-panel__genres {
+	margin: 0 0 0.375rem 0.125rem;
+	padding-inline-start: 0.8125rem;
+	border-inline-start: 1px solid color-mix(in srgb, var(--wp--preset--color--portal-muted) 34%, transparent);
+}
+
+/* Not in the current view: no line, no rule. */
+.works-filter-panel__genre:not(:has(label:not([hidden]))),
+.works-filter-panel__genres:not(:has(label:not([hidden]))) {
+	display: none;
+}
+
+/* No room for all families side by side: two columns that fill up one after the other. */
+@media (max-width: 1100px) {
+	.works-filter-panel__families {
+		display: block;
+		columns: 2;
+		column-gap: 1.5rem;
+	}
+
+	.works-filter-panel__families > .works-filter-panel__group:not([hidden]) {
+		margin-bottom: 1.375rem;
+		break-inside: avoid;
+	}
+}
+
 .works-filter-panel__option {
 	position: relative;
 	display: inline-flex;

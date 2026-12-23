@@ -1696,6 +1696,107 @@ body.single-portfolio_work .work-detail--j .work-detail__aside {
 	line-height: 1.95;
 }
 
+/* Where the piece sits on an outside sound map: a point sending out sound, the place, its link.
+   Written in the editor as a paragraph with the class "work-sound-point". */
+.work-detail--j .work-detail__description > .work-sound-point {
+	margin-top: .35em;
+	font-size: 0.97rem;
+	line-height: 1.6;
+}
+
+.work-detail--j .work-sound-point a {
+	display: inline-grid;
+	grid-template-columns: 3.5rem auto;
+	column-gap: 1.1rem;
+	align-items: center;
+	color: rgb(240 238 232 / 80%);
+	text-decoration: none;
+}
+
+.work-detail--j .work-sound-point a::before {
+	grid-row: 1 / span 3;
+	width: 3.5rem;
+	height: 3.5rem;
+	background:
+		radial-gradient(circle, var(--wd-ember) 0 3.5px, transparent 4.5px),
+		repeating-radial-gradient(circle, transparent 0 8px, rgb(237 102 28 / 55%) 9px, transparent 10px);
+	-webkit-mask: radial-gradient(circle closest-side, #000 25%, transparent 100%);
+	mask: radial-gradient(circle closest-side, #000 25%, transparent 100%);
+	content: "";
+	transition: transform .35s var(--wd-ease);
+}
+
+.work-detail--j .work-sound-point a > * {
+	grid-column: 2;
+}
+
+.work-detail--j .work-sound-point strong {
+	color: var(--wd-ink);
+	font-weight: 600;
+}
+
+.work-detail--j .work-sound-point .work-sound-point__position {
+	color: var(--wd-muted);
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.work-detail--j .work-sound-point .work-sound-point__open {
+	text-decoration: underline;
+	text-decoration-color: rgb(240 238 232 / 35%);
+	text-underline-offset: .3em;
+	transition: text-decoration-color .2s;
+}
+
+.work-detail--j .work-sound-point a:is(:hover, :focus-visible) .work-sound-point__open {
+	color: var(--wd-ink);
+	text-decoration-color: currentcolor;
+}
+
+.work-detail--j .work-sound-point a:is(:hover, :focus-visible)::before {
+	transform: scale(1.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.work-detail--j .work-sound-point a::before {
+		transition: none;
+	}
+}
+
+/* The map itself, under its point. Drawn at 60% so the card with both recordings fits a low frame. */
+.work-detail--j .work-sound-map {
+	max-width: 500px;
+	height: 18rem;
+	margin-top: 1.5rem;
+	overflow: hidden;
+	border: 1px solid var(--wd-line);
+	background: var(--wd-card);
+}
+
+.work-detail--j .work-sound-map iframe {
+	display: block;
+	width: calc(100% / .6);
+	max-width: none;
+	height: calc(100% / .6);
+	border: 0;
+	transform: scale(.6);
+	transform-origin: 0 0;
+}
+
+/* A link inside a sentence of the About text. */
+.work-detail--j .work-detail__description > p:not(.work-sound-point) a {
+	color: inherit;
+	text-decoration: underline;
+	text-decoration-color: rgb(240 238 232 / 35%);
+	text-underline-offset: .3em;
+	transition: color .2s, text-decoration-color .2s;
+}
+
+.work-detail--j .work-detail__description > p:not(.work-sound-point) a:is(:hover, :focus-visible) {
+	color: var(--wd-ink);
+	text-decoration-color: currentcolor;
+}
+
 /* listen: track list, then Spotify / SoundCloud / StreetVoice */
 .work-detail--j .work-detail-audio,
 .work-detail--j .work-detail-audio--enhanced {
@@ -1710,6 +1811,11 @@ body.single-portfolio_work .work-detail--j .work-detail__aside {
 .work-detail--j .work-media-streetvoice,
 .work-detail--j .work-media-link-cards {
 	max-width: 55rem;
+}
+
+/* Bandcamp's player cannot grow past 700px, so the track list above it stops there too. */
+.work-detail--j .work-detail__main:has(.work-media-embed__frame--bandcamp) :is(.work-detail-audio, .work-detail-audio--enhanced) {
+	max-width: 700px;
 }
 
 /* watch */
@@ -1930,6 +2036,15 @@ body.single-portfolio_work .work-detail--j .work-detail__aside {
 		--work-gallery-row-height: 45cqi;
 		gap: 0.5rem;
 	}
+}
+
+/* A Work with a sound map: its images fill the row, as wide as the players. */
+.work-detail.work-detail--j .work-detail__main:has(.work-sound-map) .work-media-gallery {
+	max-width: 700px;
+}
+
+.work-detail.work-detail--j .work-detail__main:has(.work-sound-map) .work-media-gallery__grid::after {
+	content: none;
 }
 
 .work-detail.work-detail--j .work-media-gallery__item {

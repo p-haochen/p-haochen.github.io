@@ -3,16 +3,18 @@
  *
  * The Λ is a plucked string: a clean peak at rest; while music plays in the
  * pop-up player, or while the pointer is on the mark, the peak swings and a small
- * ripple runs along it. The role line decodes through every job credited to
- * PO HAO CHEN across the works (credits and ROLE terms, merged).
+ * ripple runs along it. The role line moves through every job credited to
+ * PO HAO CHEN across the works (credits and ROLE terms, merged); a sound wave
+ * draws each one (text-transition-01.js).
  */
+import { playText } from './text-transition-01.js';
+
 const ROLES = [
 	'COMPOSER', 'PRODUCER', 'SOUND DESIGN', 'MIXING', 'GUITARIST', 'BASSIST', 'ARRANGER', 'VOCAL PRODUCER',
 	'MASTERING', 'AUDIO EDITING', 'KEYS / SYNTH', 'DRUM PROGRAMMING', 'BACKING VOCALS', 'VOCALIST',
 	'MUSIC DIRECTOR', 'MUSIC DESIGN', 'BAND LEADER', 'SHOW PROGRAMMER', 'LIVE ELECTRONICS', 'SPATIAL AUDIO',
 	'LIVE SOUND', 'RECORDING', 'STAGE MANAGER', 'SOFTWARE DEVELOPER',
 ];
-const GLYPHS = '01<>/#%_=+*';
 const ROLE_INTERVAL = 2400;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -65,28 +67,9 @@ function init(brand) {
 
 	/* role line */
 	let index = 0;
-	let decodeFrame = 0;
-	const decode = (target) => {
-		window.cancelAnimationFrame(decodeFrame);
-		if (reduceMotion.matches) {
-			role.textContent = target;
-			return;
-		}
-		let start = 0;
-		const step = (now) => {
-			if (!start) start = now;
-			const progress = Math.min(1, (now - start) / 480);
-			const fixed = Math.floor(progress * target.length);
-			role.textContent = target.slice(0, fixed) + [...target.slice(fixed)]
-				.map((character) => (character === ' ' || character === '/' ? character : GLYPHS[Math.floor(Math.random() * GLYPHS.length)]))
-				.join('');
-			if (progress < 1) decodeFrame = window.requestAnimationFrame(step);
-		};
-		decodeFrame = window.requestAnimationFrame(step);
-	};
 	function nextRole() {
 		index = (index + 1) % ROLES.length;
-		decode(ROLES[index]);
+		playText(role, { text: ROLES[index] });
 	}
 	role.textContent = ROLES[0];
 	// Reduced motion keeps the first role still; otherwise the line moves on while the page is visible.

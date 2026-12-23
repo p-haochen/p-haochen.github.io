@@ -3,6 +3,7 @@ import { initializeWorksMultiView, prefetchWorksCriticalCovers, preparePrerender
 import { createMusicPlayer } from './music-player-01.js';
 import { attachMusicCapsule } from './music-player-capsule-01.js';
 import { initializeWorkDetailAudioLists } from './work-detail-audio-01.js';
+import { isTextPlaying, playText, setText } from './text-transition-01.js';
 
 // WORKS filters in the address bar (a link you can send: /?style=rock#work). They are written with
 // replaceState as the filters change: no navigation, no new history entry, no pause.
@@ -82,6 +83,7 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 	const panelHeader = panel.querySelector('.photo-portal__header');
 	const contextualControls = panel.querySelector('.photo-portal__contextual-controls');
 	const closeButton = panel.querySelector('.photo-portal__close');
+	const backButton = panel.querySelector('.photo-portal__back');
 	const scroller = panel.querySelector('.photo-portal__scroller');
 	const routeRail = panel.querySelector('.photo-portal__route-rail');
 	const status = panel.querySelector('.photo-portal__status');
@@ -153,6 +155,13 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 				title: 'Contact',
 				displayTitle: true,
 				get canonicalPath() { return sitePath('/contact/'); },
+			},
+			news: {
+				hash: '#news',
+				payloadSlug: 'news',
+				title: 'News',
+				displayTitle: true,
+				get canonicalPath() { return sitePath('/news/'); },
 			},
 		});
 		const cache = new Map();
@@ -436,6 +445,12 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 			return `${inLanguage(endpointBase)}${definition.payloadSlug}`;
 		}
 
+		// The Works that are left out of every list; asked for only after a visitor has found them.
+		function hiddenWorksUrl() {
+			if (staticDataBase !== '') return `${staticDataBase.endsWith('/') ? staticDataBase : `${staticDataBase}/`}hidden-works.json`;
+			return endpointBase.replace(/panel\/?$/, 'unlisted-works');
+		}
+
 		function definitionCanonicalUrl(definition) {
 			return definition.canonicalUrl ?? new URL(definition.canonicalPath, `${window.location.origin}/`).href;
 		}
@@ -522,12 +537,35 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 			panel.classList.toggle('has-hidden-title', isB3Motion && definition?.hideTitle === true);
 			panel.classList.toggle('is-works-signal', isB3Motion && definition?.worksSignal === true);
 			panel.classList.toggle('has-display-title', isB3Motion && definition?.displayTitle === true);
+			panel.classList.toggle('is-news', definition?.payloadSlug === 'news');
+		}
+
+		// The page's large name changes together with its content, drawn by the site's sound wave. Call it
+		// once the new route's title style is on (syncRouteRail).
+		function playPanelTitle(definition) {
+			if (panel.classList.contains('has-display-title')) playText(panelTitle, { text: definition.title, sameFrame: true });
+			else setText(panelTitle, definition.title);
+		}
+
+		// WORKS carries its name in the control bar; the total follows once the wave has drawn the word.
+		function playWorksTitle() {
+			const word = contextualControls.querySelector('.works-bar__word');
+			const count = contextualControls.querySelector('.works-bar__count');
+			if (!(word instanceof HTMLElement) || !(count instanceof HTMLElement)) return;
+			playText(word, {
+				sameFrame: true,
+				onEnd() {
+					count.style.opacity = '';
+					count.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 140 });
+				},
+			});
+			if (isTextPlaying(word)) count.style.opacity = '0';
 		}
 
 		function clearRouteRail() {
 			routeRail.textContent = '';
 			routeRail.hidden = true;
-			panel.classList.remove('has-route-rail', 'has-hidden-title', 'is-works-signal', 'has-display-title');
+			panel.classList.remove('has-route-rail', 'has-hidden-title', 'is-works-signal', 'has-display-title', 'is-news');
 		}
 
 		function syncWorksFilterRailPosition() {
@@ -585,7 +623,7 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 		}
 
 		function initializePrerenderedRoutePresentation(key, definition) {
-			panelTitle.textContent = definition.title;
+			setText(panelTitle, definition.title);
 			syncRouteRail(definition);
 			prepareIncomingPortalFragment(key, content);
 
@@ -707,7 +745,7 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 		}
 
 		function relinkChrome(prefix) {
-			for (const anchor of shell.querySelectorAll('#photo-draft-site-header a[href], .photo-draft__noscript-nav a[href], .photo-portal__fallback')) {
+			for (const anchor of shell.querySelectorAll('#photo-draft-site-header a[href], .photo-draft__noscript-nav a[href], .home-news__more, .photo-portal__fallback')) {
 				const url = new URL(anchor.href, window.location.href);
 				if (url.origin !== window.location.origin || /^\/wp-(?:content|includes|json)\//.test(url.pathname)) continue;
 				anchor.href = urlInLanguage(anchor.href, prefix);
@@ -732,6 +770,8 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 				definition.canonicalPath = `${url.pathname}${url.search}${url.hash}`;
 			}
 			relinkChrome(prefix);
+			// The Homepage NEWS list changes language too (home-news-01.js).
+			window.dispatchEvent(new CustomEvent('portfolio:language-applied', { detail: { language: prefix === '' ? 'zh' : 'en' } }));
 		}
 
 		async function switchContentLanguage(language) {
@@ -782,7 +822,7 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 			syncLanguageControl(presentation, key);
 			fallbackLink.href = payload.canonical_url;
 			initializeRenderedWorksDirectory(key, payload);
-			panelTitle.textContent = nextDefinition.title;
+			setText(panelTitle, nextDefinition.title);
 			applyDocumentSeo(payload.seo);
 			applyDocumentStructuredData(payload.structured_data);
 			configureRenderedContentHeading(false);
@@ -828,6 +868,7 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 			if (normalizedPath === '/about/' && url.hash === '#cv-placeholder') return 'cv';
 			if (normalizedPath === '/about/') return 'about';
 			if (normalizedPath === '/contact/') return 'contact';
+			if (normalizedPath === '/news/') return 'news';
 			return null;
 		}
 
@@ -1112,6 +1153,7 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 			panel.classList.remove('is-b3-works-awaiting-covers');
 			content.inert = false;
 			contextualControls.inert = false;
+			playWorksTitle();
 			if (!entering && !prefersReducedMotion()) {
 				panel.classList.add('is-b3-works-revealing');
 				let cleanupTimer = null;
@@ -1146,7 +1188,7 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 		function setLoadingState(definition, preserveContent) {
 			panel.setAttribute('aria-busy', 'true');
 			if (!preserveContent) {
-				panelTitle.textContent = definition.title;
+				setText(panelTitle, definition.title);
 				if (isMotionStudy) {
 					panel.removeAttribute('aria-labelledby');
 					panel.setAttribute('aria-label', `${definition.title} content`);
@@ -1338,10 +1380,8 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 			if (isB3Motion && key === 'work' && panel.classList.contains('is-b3-works-awaiting-covers')) {
 				awaitingWorksReveal = { directory, renderToken: activeRenderToken };
 			}
-			// A shared link (/?style=rock#work) sets the first state; history and Back keep their own.
-			const fromUrl = key === 'work' && !restoration && typeof window.history.state?.portfolioWorksView !== 'string'
-				? worksFiltersFromUrl()
-				: null;
+			// A shared link or a reload (/?style=rock#work) starts from its address; Back keeps its own.
+			const fromUrl = key === 'work' && !restoration ? worksFiltersFromUrl() : null;
 			const initialView = restoration?.view ?? restoration?.category ?? fromUrl?.view ?? 'all';
 			const initialSorts = restoration?.sorts && typeof restoration.sorts === 'object'
 				? restoration.sorts
@@ -1376,7 +1416,7 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 			const onWorksStateChange = (detail) => {
 				if (!isB3Motion || currentKey !== 'work') return;
 				if (!window.history.state?.portfolioPortal) {
-					// Opened straight from a link: no Portal state to merge into, but the address still follows.
+					// Opened by typing #work: no Portal state to merge into, but the address still follows.
 					window.history.replaceState(window.history.state, '', worksUrlFor(detail));
 					return;
 				}
@@ -1412,6 +1452,7 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 					controlsRoot,
 					preserveInitialMarkup: options.preserveInitialMarkup === true,
 					signal: isB3Motion && key === 'work',
+					hidden: { counts: payload.hidden_works ?? {}, url: hiddenWorksUrl() },
 					player: musicPlayer,
 					onDisplayRequest(request) {
 						cancelB3WorksFilterTransition();
@@ -1463,7 +1504,7 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 				destroyWorksMultiView();
 				initializeRenderedWorksDirectory(key, payload, { preserveInitialMarkup: true });
 				fallbackLink.href = payload.canonical_url;
-				panelTitle.textContent = definition.title;
+				setText(panelTitle, definition.title);
 				status.textContent = '';
 				configureRenderedContentHeading(false);
 				settlePanelBusyState();
@@ -1492,6 +1533,7 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 				content.replaceChildren(incomingFragment);
 				mountedWorkDetailAudio = mountWorkDetailAudio(key);
 				syncRouteRail(definition);
+				playPanelTitle(definition);
 				syncLanguageControl(presentation, key);
 				errorMessage.textContent = '';
 				errorRegion.hidden = true;
@@ -1508,7 +1550,6 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 				return;
 			}
 
-			panelTitle.textContent = definition.title;
 			status.textContent = '';
 
 			if (key !== 'work') {
@@ -1543,6 +1584,7 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 				destroyWorksMultiView();
 				content.replaceChildren();
 				syncRouteRail(definition);
+				playPanelTitle(definition);
 				errorMessage.textContent = `${definition.title} could not be loaded here. Open the full page to continue.`;
 				fallbackLink.href = definitionCanonicalUrl(definition);
 				errorRegion.hidden = false;
@@ -1922,6 +1964,8 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 			if (!panelAlreadyOpen) setShellState('opening');
 			currentKey = key;
 			setHeaderActionMode(isB3Motion && definition.kind === 'work-detail' ? 'back' : 'close');
+			// No menu links to the price list: beside Close it offers the way back to where it was opened.
+			if (backButton instanceof HTMLButtonElement) backButton.hidden = key !== 'services';
 			if (options.restoreTarget instanceof HTMLElement) restoreTarget = options.restoreTarget;
 			if (options.preservePrerendered === true) initializePrerenderedRoutePresentation(key, definition);
 			setLoadingState(definition, isOpenSwitch || options.preservePrerendered === true);
@@ -2008,6 +2052,7 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 			clearLanguageControl();
 			clearContextualControls();
 			setHeaderActionMode('close');
+			if (backButton instanceof HTMLButtonElement) backButton.hidden = true;
 			status.textContent = '';
 			errorRegion.hidden = true;
 			setShellState('landing');
@@ -2245,7 +2290,8 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 			requestPanel(definition.key, { updateHistory: true, restoreTarget: anchor });
 		}
 
-		for (const anchor of navigation.querySelectorAll('a')) {
+		// The header pages, and [more] on the Homepage NEWS list.
+		for (const anchor of [...navigation.querySelectorAll('a'), ...shell.querySelectorAll('.home-news__more')]) {
 			if (!(anchor instanceof HTMLAnchorElement)) continue;
 			const key = keyFromUrl(new URL(anchor.href, window.location.href));
 			if (key === null) continue;
@@ -2261,7 +2307,7 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 				anchor.addEventListener('focus', prefetchOnIntent);
 				anchor.addEventListener('touchstart', prefetchOnIntent, { passive: true });
 			} else if (isB3Motion && key !== 'work') {
-				// CV / CONTACT: start loading as soon as the pointer or focus reaches the link.
+				// CV / CONTACT / NEWS: start loading as soon as the pointer or focus reaches the link.
 				const prefetchOnIntent = () => {
 					const definition = definitionForKey(key);
 					if (definition && currentKey !== key) void requestB3Payload(definition, { priority: 'high' }).catch(() => {});
@@ -2288,9 +2334,18 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 		}
 
 		closeButton.addEventListener('click', activateHeaderAction);
+		backButton?.addEventListener('click', () => {
+			// Opened from its own address there is nothing behind it on this site: WORKS then.
+			if (currentPortalDepth() > 0) window.history.back();
+			else requestPanel('work', { updateHistory: true, restoreTarget: null });
+		});
 		content.addEventListener('click', handleWorkDetailClick);
 		content.addEventListener('click', handleWorkPagerClick);
 		content.addEventListener('click', handleCvWorkClick);
+		// An object patched in WORKS can open a page that no menu links to (the price list).
+		content.addEventListener('portfolio:open-panel', (event) => {
+			if (Object.hasOwn(panelDefinitions, event.detail?.key)) requestPanel(event.detail.key, { updateHistory: true, restoreTarget: null });
+		});
 		content.addEventListener('pointerover', onWorkLinkIntent, { passive: true });
 		content.addEventListener('focusin', onWorkLinkIntent);
 		content.addEventListener('touchstart', onWorkLinkIntent, { passive: true });
@@ -2312,6 +2367,9 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 			const historyState = window.history.state && typeof window.history.state === 'object'
 				? window.history.state
 				: {};
+			// The first entry is a panel when the visit began on one (/work/); only the landing case
+			// below makes it the Homepage that Close can go back to.
+			if (currentPortalDepth() === 0) hasKnownBaseEntry = false;
 			if (isB3Motion) {
 				const workDefinition = workDefinitionFromHistory(historyState);
 				if (workDefinition) {
@@ -2321,7 +2379,8 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 				}
 
 				if (historyState.portfolioPanel === 'work') {
-					pendingWorksRestoration = {
+					// Left before its filters were recorded: they are still in its address.
+					pendingWorksRestoration = (historyState.portfolioWorksView ?? historyState.portfolioWorksFilter) === undefined ? null : {
 						view: typeof historyState.portfolioWorksView === 'string'
 							? historyState.portfolioWorksView
 							: typeof historyState.portfolioWorksFilter === 'string' ? historyState.portfolioWorksFilter : 'all',
@@ -2346,7 +2405,9 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 				}
 			}
 
-			const key = keyFromHash(window.location.hash);
+			// A page opened from its own address (/contact/) has no hash: its entry says what it shows.
+			const key = keyFromHash(window.location.hash)
+				?? (Object.hasOwn(panelDefinitions, historyState.portfolioPanel) ? historyState.portfolioPanel : null);
 			if (key === null) {
 				cancelB3Preparation();
 				hasKnownBaseEntry = true;
@@ -2397,6 +2458,19 @@ if (shell instanceof HTMLElement && siteHeader instanceof HTMLElement && landing
 			hasKnownBaseEntry = true;
 			window.history.replaceState(portalHistoryState(0, null), '', window.location.href);
 		} else {
+			// Opened from its own address: record what this entry shows, as the later entries do, so Back
+			// and Forward return to it. After a reload the entry already has its record.
+			if (!window.history.state?.portfolioPortal) {
+				window.history.replaceState(
+					portalHistoryState(0, initialKey, initialWorkDefinition ? {
+						portfolioWorkId: initialWorkDefinition.postId,
+						portfolioWorkTitle: initialWorkDefinition.title,
+						portfolioWorkUrl: initialWorkDefinition.canonicalUrl,
+					} : {}),
+					'',
+					window.location.href,
+				);
+			}
 			requestPanel(initialKey, {
 				updateHistory: false,
 				restoreTarget: null,

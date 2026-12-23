@@ -250,7 +250,7 @@ body.portfolio-home-promoted .photo-draft-shell[data-portal-shell-mode="frame-on
 .photo-draft__identity {
 	position: absolute;
 	z-index: 5;
-	top: 57%;
+	top: calc(57% - 9px);
 	left: max(clamp(1.5rem, 4.5vw, 5rem), env(safe-area-inset-left));
 	width: min(49rem, 58vw);
 	max-width: none;
@@ -266,7 +266,7 @@ body.portfolio-home-promoted .photo-draft-shell[data-portal-shell-mode="frame-on
 	visibility: hidden;
 	color: var(--photo-foreground);
 	font-family: "Syncopate Title", var(--wp--preset--font-family--sans);
-	font-size: clamp(2.75rem, 3.65vw, 3.35rem);
+	font-size: clamp(3.1rem, 4.3vw, 3.95rem);
 	font-weight: 400;
 	line-height: 0.92;
 	letter-spacing: 0.12em;
@@ -282,11 +282,11 @@ body.portfolio-home-promoted .photo-draft-shell[data-portal-shell-mode="frame-on
 
 .photo-draft__role {
 	max-width: 55rem;
-	margin-top: clamp(0.5rem, 1vh, 0.7rem) !important;
+	margin-top: 9px !important;
 	color: var(--photo-muted);
 	font-size: 0.75rem;
 	font-weight: 300;
-	line-height: 1.35;
+	line-height: 1.5;
 	letter-spacing: 0.08em;
 	text-wrap: pretty;
 }
@@ -481,6 +481,50 @@ body.portfolio-home-promoted .photo-draft-shell[data-portal-shell-mode="frame-on
 	color: var(--portal-muted);
 	background: transparent;
 	cursor: pointer;
+}
+
+/* beside Close, in the same cell */
+.photo-portal__back {
+	display: grid;
+	grid-area: close;
+	grid-template-columns: auto auto;
+	justify-self: end;
+	align-self: center;
+	place-items: center;
+	gap: 0.35rem;
+	height: 2.75rem;
+	margin: 0 calc(var(--photo-portal-close-size, 2.75rem) + 0.5rem) 0 0;
+	padding: 0 0.5rem;
+	border: 0;
+	color: var(--portal-muted);
+	background: transparent;
+	font-size: 0.68rem;
+	font-weight: 560;
+	letter-spacing: 0.04em;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.photo-portal__back[hidden] {
+	display: none;
+}
+
+.photo-portal__back:not([hidden]) + .photo-portal__close {
+	justify-self: end;
+}
+
+.photo-portal__back:is(:hover, :focus-visible) {
+	color: var(--portal-foreground);
+}
+
+.photo-portal__back:focus-visible {
+	outline: 0;
+}
+
+.photo-portal__back:focus-visible span {
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.35em;
 }
 
 .photo-portal__close:hover {
@@ -737,14 +781,6 @@ body.portfolio-home-promoted .photo-draft-shell[data-portal-shell-mode="frame-on
 		padding-block: 0.58rem;
 	}
 
-	.photo-draft__identity {
-		top: 57%;
-	}
-
-	.photo-draft .photo-draft__title {
-		font-size: clamp(2.75rem, 3.65vw, 3.35rem);
-	}
-
 	.photo-draft__socials {
 		bottom: max(0.8rem, env(safe-area-inset-bottom));
 	}
@@ -814,6 +850,7 @@ body.portfolio-home-promoted .photo-draft-shell[data-portal-shell-mode="frame-on
 	}
 
 	.photo-draft.is-photo-menu-open .photo-draft__identity,
+	.photo-draft.is-photo-menu-open .home-news,
 	.photo-draft.is-photo-menu-open .photo-draft__socials {
 		visibility: hidden;
 	}
@@ -906,10 +943,6 @@ body.portfolio-home-promoted .photo-draft-shell[data-portal-shell-mode="frame-on
 	.photo-draft__role {
 		max-width: 31rem;
 		margin-inline: auto;
-		margin-top: 0.55rem !important;
-		font-size: 0.75rem;
-		line-height: 1.45;
-		letter-spacing: 0.08em;
 	}
 
 	.photo-draft__socials {
@@ -933,18 +966,8 @@ body.portfolio-home-promoted .photo-draft-shell[data-portal-shell-mode="frame-on
 }
 
 @media (max-width: 700px) and (max-height: 700px) {
-	.photo-draft__identity {
-		top: 56%;
-	}
-
 	.photo-draft .photo-draft__title {
 		font-size: clamp(2rem, 9vw, 2.45rem);
-	}
-
-	.photo-draft__role {
-		margin-top: 0.6rem !important;
-		font-size: 0.66rem;
-		line-height: 1.35;
 	}
 
 	.photo-draft__socials {
@@ -1225,10 +1248,15 @@ body.portfolio-home-promoted .photo-draft-shell[data-portal-shell-mode="frame-on
 }
 
 /* Homepage (no panel open): there is no current page, so hovering a page types it — the ember block
-   cursor sweeps across the name while it decodes (nav-cursor-01.js), then blinks after it. The name
-   glows a little so it reads over the photograph. */
+   cursor crosses the name at the front of the sound wave that draws it (nav-cursor-01.js,
+   text-transition-01.js: about 0.54s, the wave passes the name between 28% and 78%), then blinks
+   after it. The name glows a little, and the wave has a shadow, so both read over the photograph. */
 .photo-draft-shell[data-portal-motion-mode="fade"][data-portal-shell-mode="frame-on-open-b3"]:not([data-portal-shell-state="open"]):not([data-portal-shell-state="opening"]) .photo-draft__navigation .wp-block-navigation-item__content:is(:hover, :focus-visible) {
 	text-shadow: 0 0 14px rgb(237 102 28 / 55%), 0 1px 3px rgb(0 0 0 / 70%);
+}
+
+.photo-draft-shell[data-portal-motion-mode="fade"][data-portal-shell-mode="frame-on-open-b3"]:not([data-portal-shell-state="open"]):not([data-portal-shell-state="opening"]) .photo-draft__navigation text-line svg {
+	filter: drop-shadow(0 1px 2px rgb(0 0 0 / 70%));
 }
 
 .photo-draft-shell[data-portal-motion-mode="fade"][data-portal-shell-mode="frame-on-open-b3"]:not([data-portal-shell-state="open"]):not([data-portal-shell-state="opening"]) .photo-draft__navigation .wp-block-navigation-item__content:is(:hover, :focus-visible) .wp-block-navigation-item__label::after {
@@ -1245,17 +1273,19 @@ body.portfolio-home-promoted .photo-draft-shell[data-portal-shell-mode="frame-on
 	pointer-events: none;
 	transform: none;
 	animation:
-		photo-nav-cursor-type 0.38s steps(6, end) both,
-		photo-nav-cursor-blink 1.05s steps(1) 0.38s infinite;
+		photo-nav-cursor-type 0.54s linear both,
+		photo-nav-cursor-blink 1.05s steps(1) 0.54s infinite;
 }
 
 @keyframes photo-nav-cursor-type {
-	from {
+	0%,
+	28% {
 		left: 0;
 		opacity: 1;
 	}
 
-	to {
+	78%,
+	100% {
 		left: calc(100% + 4px);
 		opacity: 1;
 	}
@@ -1622,7 +1652,7 @@ body.portfolio-home-promoted .photo-draft-shell[data-portal-shell-mode="frame-on
 
 /* Brand mark J (docs/prototypes/brand-mark): H, a Λ drawn as a waveform that vibrates like a
    plucked string while music plays or on hover, O; then the name and the role line, which
-   decodes through every credited job (brand-mark-01.js). */
+   moves through every credited job (brand-mark-01.js). */
 .photo-draft-shell[data-portal-motion-mode="fade"] .photo-draft__brand[data-brand-mark] {
 	gap: 0.8em;
 	letter-spacing: normal;

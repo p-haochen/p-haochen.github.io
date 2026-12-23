@@ -1,0 +1,726 @@
+/* Hidden Works in the Portal (works-hidden-01.js). Colours and type come from the WORKS signal design. */
+:root {
+	--wh-ember: #ed661c;
+	--wh-hot: #ffd7b8;
+	--wh-ink: #f0eee8;
+	--wh-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+/* ---------- SLOT: the count is a slot machine ---------- */
+.works-bar__title {
+	position: relative;
+}
+
+.works-bar__count.is-slot {
+	position: relative;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+/* a comfortable target around two small digits */
+.works-bar__count.is-slot::after {
+	position: absolute;
+	inset: -14px -16px -20px -12px;
+	content: "";
+}
+
+@media (hover: hover) {
+	.works-bar__count.is-slot:hover {
+		animation: works-slot-nudge .32s steps(2, jump-none) 2;
+	}
+}
+
+@keyframes works-slot-nudge {
+	50% { transform: translateY(2px); }
+}
+
+.works-bar__title.has-slot .works-bar__count {
+	visibility: hidden;
+}
+
+.works-slot {
+	--h: 26px;
+	position: absolute;
+	z-index: 5;
+	display: flex;
+	gap: 1px;
+	padding: 1px;
+	border: 1px solid #44474f;
+	border-radius: 4px;
+	background: #44474f;
+	box-shadow: 0 8px 20px rgb(0 0 0 / 55%);
+	transform-origin: 0 20%;
+	animation: works-slot-in .22s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.works-slot.is-leaving {
+	opacity: 0;
+	transform: scale(.6);
+	transition: opacity .16s, transform .16s;
+}
+
+@keyframes works-slot-in {
+	0% { opacity: 0; transform: scale(.45); }
+}
+
+.works-slot__reel {
+	position: relative;
+	display: block;
+	width: 14px;
+	height: var(--h);
+	overflow: hidden;
+	background: #121317;
+}
+
+/* the drum: darker towards its top and bottom edge */
+.works-slot__reel::after {
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(rgb(11 12 15 / 85%), transparent 34%, transparent 66%, rgb(11 12 15 / 85%));
+	content: "";
+}
+
+.works-slot__strip {
+	display: block;
+	will-change: transform;
+}
+
+.works-slot__strip i {
+	display: grid;
+	height: var(--h);
+	place-items: center;
+	color: var(--wh-ink);
+	font: 600 16px/1 var(--wh-mono);
+}
+
+.works-slot__reel.is-stopped i {
+	color: var(--wh-ember);
+}
+
+.works-slot.is-win {
+	border-color: var(--wh-ember);
+	background: var(--wh-ember);
+}
+
+.works-slot.is-win .works-slot__reel {
+	animation: works-slot-win .2s steps(1) 5;
+}
+
+@keyframes works-slot-win {
+	50% { background: var(--wh-ember); }
+}
+
+.works-slot.is-win .works-slot__reel i {
+	animation: works-slot-win-ink .2s steps(1) 5;
+}
+
+@keyframes works-slot-win-ink {
+	50% { color: #121317; }
+}
+
+/* the three category nodes show the three reels */
+.works-net__src.is-hidden-stop {
+	border-color: var(--wh-ember);
+	box-shadow: 0 0 0 1px var(--wh-ember), 0 0 26px -6px rgb(237 102 28 / 55%);
+}
+
+@media (max-width: 760px) {
+	.works-net.is-hidden-reels .works-net__row {
+		display: none;
+	}
+
+	.works-net.is-hidden-reels .works-net__scope {
+		display: block;
+	}
+}
+
+/* the cover of the found work arrives as three reels */
+.works-slot-cover {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	overflow: hidden;
+	background: #0b0c0f;
+}
+
+.works-slot-cover > span {
+	position: absolute;
+	top: 0;
+	overflow: hidden;
+	height: 100%;
+}
+
+.works-slot-cover > span > span {
+	display: block;
+	will-change: transform;
+}
+
+.works-slot-cover i {
+	display: block;
+	background-repeat: no-repeat;
+}
+
+/* ---------- SPECTRUM: the display switch has a third position ---------- */
+.works-bar__display.has-third {
+	position: relative;
+	padding-right: calc(2px + var(--pull, 0px)) !important;
+	touch-action: pan-y;
+	transition: padding .28s cubic-bezier(.2, .8, .2, 1);
+}
+
+.works-bar__display.is-pulling {
+	cursor: grabbing;
+	transition: none;
+}
+
+.works-bar__display .works-bar__third {
+	position: absolute;
+	top: 2px;
+	right: 2px;
+	width: 32px;
+	padding: 0 !important;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.works-bar__display.is-pulling .works-bar__third {
+	clip-path: inset(0 0 0 calc(32px - var(--pull, 0px)));
+	opacity: 1;
+}
+
+.works-bar__display .works-bar__third:not([aria-hidden]) {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+.works-bar__display.is-third button[data-work-display] {
+	color: var(--ws-muted, #aaa69f) !important;
+	background: transparent !important;
+}
+
+.works-spectrum {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 1;
+	overflow: hidden;
+	color: var(--wh-ink);
+	background: #0b0c0f;
+	outline: none !important;
+}
+
+.works-spectrum__scroll {
+	position: absolute;
+	inset: 0;
+	overflow: auto hidden;
+	scrollbar-width: none;
+	overscroll-behavior-x: contain;
+}
+
+.works-spectrum__scroll::-webkit-scrollbar {
+	display: none;
+}
+
+.works-spectrum__strip {
+	position: relative;
+	min-width: 100%;
+	height: 100%;
+}
+
+.works-spectrum__floor {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	image-rendering: pixelated;
+}
+
+.works-spectrum__axis {
+	position: absolute;
+	inset: 0 auto 0 0;
+	z-index: 2;
+	width: 40px;
+	pointer-events: none;
+}
+
+.works-spectrum__axis span {
+	position: absolute;
+	left: 8px;
+	color: #aaa69f;
+	font: 600 .625rem/1 var(--wh-mono);
+	text-shadow: 0 0 4px #0b0c0f, 0 0 4px #0b0c0f;
+}
+
+.works-spectrum__head {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: -1px;
+	width: 2px;
+	background: var(--wh-hot);
+	box-shadow: 0 0 18px rgb(237 102 28 / 95%);
+	transition: opacity .5s;
+}
+
+.works-spectrum__head.is-done {
+	opacity: 0;
+}
+
+.works-spectrum__work {
+	position: absolute;
+	top: 47%;
+	display: grid;
+	gap: 14px;
+	color: inherit;
+	text-decoration: none;
+	outline: none !important;
+	transform: translateY(-46%);
+}
+
+.works-spectrum__picture {
+	position: relative;
+	display: block;
+	overflow: hidden;
+}
+
+.works-spectrum__picture :is(canvas, img) {
+	position: absolute;
+	inset: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+.works-spectrum__picture canvas {
+	image-rendering: pixelated;
+	mix-blend-mode: screen;
+}
+
+.works-spectrum__picture img {
+	opacity: 0;
+	transition: opacity .45s;
+}
+
+.works-spectrum__work:focus-visible .works-spectrum__picture img {
+	opacity: 1;
+}
+
+@media (hover: hover) {
+	.works-spectrum__work.is-named:hover .works-spectrum__picture img {
+		opacity: 1;
+	}
+}
+
+@media (hover: none) {
+	.works-spectrum.is-done .works-spectrum__picture img {
+		opacity: 1;
+		transition-duration: 1.2s;
+	}
+}
+
+.works-spectrum__text {
+	display: grid;
+	gap: 7px;
+	opacity: 0;
+	text-shadow: 0 0 6px #0b0c0f, 0 0 6px #0b0c0f, 0 0 12px #0b0c0f;
+	transition: opacity .35s;
+}
+
+.works-spectrum__work:is(.is-named, :focus-visible) .works-spectrum__text {
+	opacity: 1;
+}
+
+.works-spectrum__name {
+	font: 650 .9375rem/1.4 var(--wp--preset--font-family--sans);
+}
+
+.works-spectrum__work:is(:hover, :focus-visible) {
+	color: var(--wh-ink) !important;
+}
+
+.works-spectrum__work:is(:hover, :focus-visible) .works-spectrum__name {
+	text-decoration: underline;
+	text-decoration-color: var(--wh-ember);
+	text-underline-offset: 4px;
+}
+
+.works-spectrum__meta {
+	color: #c9c6bf;
+	font: 600 .6875rem/1 var(--wh-mono);
+	letter-spacing: .06em;
+	white-space: pre;
+}
+
+.works-spectrum__play {
+	position: absolute;
+	top: 14px;
+	right: clamp(1rem, 2.4vw, 2.5rem);
+	z-index: 3;
+	min-height: 36px;
+	padding: 0 1rem;
+	border: 1px solid rgb(240 238 232 / 35%);
+	border-radius: 99px;
+	color: var(--wh-ink);
+	background: rgb(11 12 15 / 82%);
+	font: 600 .6875rem/1 var(--wh-mono);
+	letter-spacing: .08em;
+	cursor: pointer;
+	opacity: 0;
+	visibility: hidden;
+	transition: opacity .3s, border-color .2s;
+}
+
+.works-spectrum.is-done .works-spectrum__play {
+	opacity: 1;
+	visibility: visible;
+}
+
+.works-spectrum__play:hover {
+	border-color: var(--wh-ember);
+}
+
+.works-spectrum__play:focus-visible {
+	outline: 2px solid var(--wh-ember);
+	outline-offset: 2px;
+}
+
+/* ---------- PATCH: an object of the visitor's own ---------- */
+.works-net {
+	touch-action: manipulation;
+}
+
+.works-patch__wires {
+	position: absolute;
+	top: 0;
+	left: 0;
+	z-index: 1;
+	overflow: visible;
+	pointer-events: none;
+}
+
+.works-patch__wires.is-held {
+	z-index: 7;
+}
+
+.works-patch__wire {
+	fill: none;
+	stroke: var(--wh-ember);
+	stroke-width: 2;
+	stroke-linecap: round;
+}
+
+.works-patch__wire.is-held {
+	stroke-width: 2.6;
+	filter: drop-shadow(0 0 4px rgb(237 102 28 / 70%));
+}
+
+.works-patch {
+	position: absolute;
+	top: 0;
+	left: 0;
+	z-index: 8;
+	box-sizing: border-box;
+	width: 158px;
+	height: 36px;
+	border: 1px solid #6a6d76;
+	border-radius: 6px;
+	color: var(--wh-ink);
+	background: #22242a;
+	box-shadow: 0 10px 24px rgb(0 0 0 / 55%);
+	cursor: grab;
+	touch-action: none;
+	transition: border-color .2s, box-shadow .2s;
+}
+
+.works-patch:focus {
+	outline: 2px solid var(--wh-ember);
+	outline-offset: 2px;
+}
+
+.works-patch:focus-within,
+.works-patch.is-live,
+.works-patch.is-solved {
+	border-color: var(--wh-ember);
+}
+
+.works-patch.is-bad {
+	border-style: dashed;
+	border-color: #ff6a5c;
+}
+
+.works-patch.is-moving {
+	cursor: grabbing;
+}
+
+.works-patch.is-shaking {
+	animation: works-patch-shake .28s steps(4) both;
+}
+
+@keyframes works-patch-shake {
+	25% { margin-left: -5px; }
+	50% { margin-left: 4px; }
+	75% { margin-left: -2px; }
+}
+
+.works-patch__name {
+	box-sizing: border-box;
+	display: block;
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	margin: 0;
+	padding: 0 10px 0 14px;
+	border: 0;
+	border-radius: 5px;
+	color: inherit;
+	background: none;
+	font: 500 .875rem/34px var(--wp--preset--font-family--sans, sans-serif);
+	text-decoration: none;
+	outline: none !important;
+	user-select: text;
+	-webkit-user-select: text;
+	cursor: text;
+}
+
+.works-patch input.works-patch__name:not(:focus, :placeholder-shown) {
+	cursor: grab;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.works-patch__name::placeholder {
+	color: #9a9da5;
+	opacity: 1;
+}
+
+a.works-patch__name {
+	color: var(--wh-ink) !important;
+	cursor: pointer;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+a.works-patch__name:is(:hover, :focus-visible) {
+	text-decoration: underline;
+	text-decoration-color: var(--wh-ember);
+	text-underline-offset: 4px;
+}
+
+/* the outlet faces the modules: left on a wide screen, up on a phone */
+.works-patch__port {
+	position: absolute;
+	top: 50%;
+	left: 0;
+	z-index: 1;
+	width: 32px;
+	height: 44px;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: crosshair;
+	touch-action: none;
+	transform: translate(-72%, -50%);
+	-webkit-tap-highlight-color: transparent;
+}
+
+.works-patch__port::before {
+	position: absolute;
+	top: 50%;
+	left: 72%;
+	box-sizing: border-box;
+	width: 13px;
+	height: 13px;
+	border: 2px solid #8a8d94;
+	border-radius: 50%;
+	background: #0b0c0f;
+	content: "";
+	transform: translate(-50%, -50%);
+	transition: border-color .2s, background-color .2s;
+}
+
+.works-patch__port:is(:hover, :focus-visible)::before,
+.works-patch.is-wired .works-patch__port::before {
+	border-color: var(--wh-ember);
+	background: var(--wh-ember);
+}
+
+.works-patch__port:focus-visible {
+	outline: none !important;
+}
+
+.works-patch__port:focus-visible::before {
+	box-shadow: 0 0 0 3px #0b0c0f, 0 0 0 5px var(--wh-hot);
+}
+
+/* delete: shows while the object is under the pointer or in use, always on a touch screen */
+.works-patch__delete {
+	position: absolute;
+	top: -10px;
+	right: -10px;
+	z-index: 2;
+	width: 20px;
+	height: 20px;
+	padding: 0;
+	border: 1px solid #6a6d76;
+	border-radius: 50%;
+	background: #0b0c0f;
+	cursor: pointer;
+	opacity: 0;
+	transition: opacity .15s, border-color .15s;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.works-patch__delete::before {
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(var(--wh-ink) 0 0) center / 8px 1.5px no-repeat, linear-gradient(var(--wh-ink) 0 0) center / 1.5px 8px no-repeat;
+	content: "";
+	transform: rotate(45deg);
+}
+
+/* a larger target than the small cross */
+.works-patch__delete::after {
+	position: absolute;
+	inset: -8px;
+	content: "";
+}
+
+.works-patch:is(:hover, :focus-within) .works-patch__delete {
+	opacity: 1;
+}
+
+.works-patch__delete:is(:hover, :focus-visible) {
+	border-color: var(--wh-ember);
+}
+
+.works-patch__delete:focus-visible {
+	outline: 2px solid var(--wh-ember);
+	outline-offset: 2px;
+}
+
+@media (hover: none) {
+	.works-patch__delete {
+		opacity: 1;
+	}
+
+	.works-patch__delete::after {
+		inset: -12px;
+	}
+}
+
+.works-patch__note {
+	position: absolute;
+	top: calc(100% + 5px);
+	left: 0;
+	padding: 4px 7px;
+	border-radius: 4px;
+	color: var(--wh-ink);
+	background: #0b0c0f;
+	font: 500 .75rem/1.3 var(--wp--preset--font-family--sans, sans-serif);
+	white-space: nowrap;
+	pointer-events: none;
+}
+
+.works-patch__note:empty {
+	display: none;
+}
+
+.works-patch.is-bad .works-patch__note {
+	color: #ff9a8f;
+}
+
+/* ---------- wiring ---------- */
+.works-net__src.is-hidden-target {
+	border-color: var(--wh-ember);
+	box-shadow: 0 0 0 1px var(--wh-ember), 0 0 30px -4px rgb(237 102 28 / 70%);
+}
+
+.works-net.is-hidden-wiring .works-net__port {
+	border-color: var(--wh-ember);
+	animation: works-hidden-port 1s ease-in-out infinite alternate;
+}
+
+@keyframes works-hidden-port {
+	to { box-shadow: 0 0 0 6px rgb(237 102 28 / 22%); }
+}
+
+.works-net__src.is-hidden-refused {
+	border-color: #ff4d3d;
+	box-shadow: 0 0 0 1px #ff4d3d;
+}
+
+.works-net__src.is-hidden-refused > * {
+	animation: works-hidden-refused .28s steps(4) both;
+}
+
+@keyframes works-hidden-refused {
+	25% { transform: translateX(-5px); }
+	50% { transform: translateX(4px); }
+	75% { transform: translateX(-2px); }
+}
+
+/* ---------- what was found ---------- */
+.works-net.is-hidden-present .works-node {
+	transition: opacity .4s;
+}
+
+.works-net.is-hidden-present .works-node:not(.is-hidden-found) {
+	opacity: .22;
+}
+
+.works-row.is-hidden-found {
+	animation: works-hidden-row 1.8s ease-out both;
+}
+
+@keyframes works-hidden-row {
+	0%, 45% { background: rgb(237 102 28 / 24%); }
+}
+
+.works-hidden-live {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+	/* the bar is full: the third position grows into the space beside it */
+	.works-bar__display.has-third {
+		margin-right: calc(var(--pull, 0px) * -.7) !important;
+	}
+
+	.works-bar__display.has-third:is(.is-third, .is-pulling, :has(.works-bar__third:not([aria-hidden]))) button[data-work-display] {
+		padding: 0 .28125rem !important;
+	}
+
+	.works-patch__name {
+		font-size: 16px; /* smaller, and iOS zooms the page in */
+	}
+
+	.works-patch__port {
+		top: 0;
+		left: 50%;
+		width: 52px;
+		height: 40px;
+		transform: translate(-50%, -72%);
+	}
+
+	.works-patch__port::before {
+		top: 72%;
+		left: 50%;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.works-slot,
+	.works-slot *,
+	.works-patch,
+	.works-net.is-hidden-wiring .works-net__port,
+	.works-net__src.is-hidden-refused > * {
+		animation: none !important;
+	}
+}

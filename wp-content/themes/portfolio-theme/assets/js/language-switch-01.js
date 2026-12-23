@@ -102,6 +102,12 @@ if (root) {
 	root.addEventListener('pointerenter', refreshLink);
 	root.addEventListener('focusin', refreshLink);
 
+	// Phones: the menu closes when it loses focus to nothing, and the switch goes with it before the
+	// press counts. Keep the focus in the open menu while the switch is pressed.
+	root.addEventListener('mousedown', (event) => {
+		if (document.querySelector('.wp-block-navigation__responsive-container.is-menu-open')) event.preventDefault();
+	});
+
 	// Phones: the open menu shows the switch along its bottom, outside the menu dialog whose
 	// focus trap would skip it. Put it in the dialog's Tab cycle: … CONTACT → switch → close
 	// button, and back with Shift+Tab. Capture phase, so it runs before the dialog's own trap.

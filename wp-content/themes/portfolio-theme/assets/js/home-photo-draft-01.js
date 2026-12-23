@@ -7,6 +7,7 @@
 
 	const navigation = root.querySelector('.photo-draft__navigation');
 	const socials = root.querySelector('.photo-draft__socials');
+	const news = root.querySelector('.home-news');
 	const openButton = navigation?.querySelector('.wp-block-navigation__responsive-container-open');
 	const responsiveContainer = navigation?.querySelector('.wp-block-navigation__responsive-container');
 
@@ -18,6 +19,7 @@
 		root.classList.toggle('is-photo-menu-open', isOpen);
 		landing.classList.toggle('is-photo-menu-open', isOpen);
 		if (socials instanceof HTMLElement) socials.inert = isOpen;
+		if (news instanceof HTMLElement) news.inert = isOpen;
 	};
 
 	const observer = new MutationObserver(syncExpandedState);

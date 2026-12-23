@@ -245,6 +245,9 @@ function powerDown() {
 	gain.gain.setValueAtTime(0.16, t); gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
 	osc.connect(filter); filter.connect(gain); gain.connect(dest); osc.start(t); osc.stop(t + 0.42);
 }
+// The hidden Works (works-hidden-01.js) play through the same engine: silent until DSP is on.
+export const signalSynth = { SND, into, tone, burst, metal, hum, glitch, swell };
+
 function levelOf(analyser, buffer) {
 	analyser.getFloatTimeDomainData(buffer);
 	let sum = 0;
@@ -378,8 +381,9 @@ function createVu(className, cat = 'music') {
  * @param {'covers'|'list'} options.display
  * @param {boolean} options.grouped   Group the list by year (NEWEST / OLDEST).
  * @param {object} options.helpers    { createArtwork, annotateWorkItem, categorySlugs } from works-multiview-01.js.
+ * @param {object} [options.hooks]    { signal, laidOut, wires, scope } from works-hidden-01.js.
  */
-export function createSignalView({ works, view, display, grouped = false, helpers }) {
+export function createSignalView({ works, view, display, grouped = false, helpers, hooks = null }) {
 	const items = works.map((work) => normalizeWork(work, helpers.categorySlugs));
 	const byId = new Map(items.map((item) => [String(item.id), item]));
 	const root = el('div', `works-signal works-signal--${display}`);
@@ -492,6 +496,7 @@ export function createSignalView({ works, view, display, grouped = false, helper
 		placeSources(true);
 		drawWires(animateWires);
 		NET.laidOut = true;
+		hooks?.laidOut?.(NET);
 	}
 
 	function sourceTargets() {
@@ -566,6 +571,7 @@ export function createSignalView({ works, view, display, grouped = false, helper
 	}
 	function updateWires() {
 		NET.paths.forEach((path, id) => { const node = NET.nodes.get(id); if (node) path.setAttribute('d', wirePath(node)); });
+		hooks?.wires?.();
 	}
 	function netTick() {
 		NET.raf = 0;
@@ -654,6 +660,7 @@ export function createSignalView({ works, view, display, grouped = false, helper
 		const bus = SND.on ? SND.buses.get(cat) : null;
 		const active = bus && levelOf(bus.an, bus.buf) * 6 > 0.02 ? bus : null;
 		const A = Math.max(visual.act[cat], active ? 1 : 0), t = now / 1000;
+		if (hooks?.scope?.(context, W, H, cat, now)) return;
 		if (cat === 'music') drawMusic(context, W, H, A, t, active);
 		else if (cat === 'live') drawLive(context, W, H, A, t, active, visual.led);
 		else drawLab(context, W, H, A, t, active, visual.automaton);
@@ -972,6 +979,8 @@ export function createSignalView({ works, view, display, grouped = false, helper
 
 	/* ===== lifecycle ===== */
 	if (display === 'list') buildList(); else buildCovers();
+
+	hooks?.signal?.({ root, view, display, NET, sendPulse, netKick, visKick, hotWire, portOf, updateWires });
 
 	let resizeObserver = null;
 	let visibilityObserver = null;

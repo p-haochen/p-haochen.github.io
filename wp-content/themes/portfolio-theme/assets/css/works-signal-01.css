@@ -502,6 +502,11 @@
 		border-top: 0;
 	}
 
+	/* room for the longest group name on one line */
+	& .works-filter-panel__group {
+		grid-template-columns: 8.75rem minmax(0, 1fr);
+	}
+
 	& .works-filter-panel__options {
 		gap: 8px;
 	}
@@ -532,6 +537,34 @@
 	& .works-filter-panel__option--all {
 		margin-bottom: .5rem;
 		padding-inline: .8125rem;
+	}
+
+	/* STYLE: lines of text, not buttons; a genre is brighter than its sub-genres */
+	& .works-filter-panel__genre > .works-filter-panel__option {
+		display: flex;
+		width: fit-content;
+		min-height: 1.5625rem;
+		padding: .1875rem 0;
+		border: 0;
+		border-radius: .125rem;
+		line-height: 1.25;
+	}
+
+	& .works-filter-panel__genre > .works-filter-panel__option[hidden] {
+		display: none;
+	}
+
+	& .works-filter-panel__options > .works-filter-panel__genres > .works-filter-panel__genre > .works-filter-panel__option,
+	& .works-filter-panel__genre > .works-filter-panel__option:hover {
+		color: var(--ws-ink);
+	}
+
+	& .works-filter-panel__genres .works-filter-panel__genre > .works-filter-panel__option:has(input:checked) {
+		color: var(--ws-ember);
+		background: none;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: .35em;
 	}
 
 	& .works-filter-panel__footer {
@@ -1320,6 +1353,13 @@
 
 		& .works-filter-panel__group {
 			grid-template-columns: minmax(0, 1fr);
+		}
+
+		/* a finger's worth of height, across the whole column */
+		& .works-filter-panel__genre > .works-filter-panel__option:not([hidden]) {
+			width: auto;
+			min-height: 2.125rem;
+			letter-spacing: .05em;
 		}
 	}
 

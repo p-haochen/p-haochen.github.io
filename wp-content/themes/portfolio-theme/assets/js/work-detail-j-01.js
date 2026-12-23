@@ -3,7 +3,7 @@
  * interactions on top of the server-rendered Work page.
  *
  * - arrival: the cover is acquired by a scan line, the title arrives letter by
- *   letter, the catalogue rules draw in and YEAR / CATEGORY decode;
+ *   letter, the catalogue rules draw in and a sound wave draws YEAR and TYPE;
  * - the cover tilts toward the cursor and shrinks while you scroll, so the
  *   section index under it stays in view;
  * - the section index follows the section you are reading;
@@ -12,8 +12,9 @@
  *
  * Works for a Direct /works/{slug}/ page and for Portal panels inserted later.
  */
+import { playText } from './text-transition-01.js';
+
 const ROOT_SELECTOR = '.work-detail--j';
-const GLYPHS = '01<>/#%_=+*';
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
 const phone = window.matchMedia('(max-width: 760px)');
@@ -26,28 +27,6 @@ function scrollParent(element) {
 		if (overflow === 'auto' || overflow === 'scroll') return node;
 	}
 	return null;
-}
-
-function decodeText(node, delay = 0) {
-	if (!(node instanceof HTMLElement) || reduceMotion.matches) return;
-	const target = node.dataset.decodeText ?? node.textContent ?? '';
-	if (target.trim() === '') return;
-	node.dataset.decodeText = target;
-	const characters = [...target];
-	let start = 0;
-	const step = (now) => {
-		if (!node.isConnected) return;
-		if (!start) start = now + delay;
-		const progress = clamp((now - start) / 520, 0, 1);
-		const fixed = Math.floor(progress * characters.length);
-		if (now >= start) {
-			node.textContent = characters.slice(0, fixed).join('')
-				+ characters.slice(fixed).map((character) => (character.trim() === '' ? character : GLYPHS[Math.floor(Math.random() * GLYPHS.length)])).join('');
-		}
-		if (progress < 1) window.requestAnimationFrame(step);
-		else node.textContent = target;
-	};
-	window.requestAnimationFrame(step);
 }
 
 const TITLE_OPENERS = new Set(['《', '【', '〈', '「', '『', '（', '(', '[', '〔']);
@@ -234,10 +213,10 @@ function init(root) {
 		});
 	}
 
-	/* catalogue: rows draw in, YEAR and TYPE decode */
+	/* catalogue: rows draw in, then YEAR and TYPE */
 	root.querySelectorAll('.work-detail__metadata-row').forEach((row, index) => row.style.setProperty('--i', String(index)));
-	decodeText(root.querySelector('.work-detail__year'), 490);
-	root.querySelectorAll('.work-detail__type > span').forEach((type) => decodeText(type, 560));
+	playText(root.querySelector('.work-detail__year'), { delay: 490 });
+	root.querySelectorAll('.work-detail__type > span').forEach((type) => playText(type, { delay: 560 }));
 
 	/* title: letters arrive one by one and lean toward the cursor */
 	const title = root.querySelector('.work-detail__title');
@@ -273,7 +252,7 @@ function init(root) {
 		}));
 	}
 
-	/* sections: index in the aside, current section, labels decode once */
+	/* sections: index in the aside, current section, labels play once */
 	const sections = [...root.querySelectorAll('[data-work-detail-section]')];
 	let index = null;
 	let indexButtons = [];
@@ -306,7 +285,7 @@ function init(root) {
 			for (const entry of entries) {
 				if (!entry.isIntersecting) continue;
 				labelObserver.unobserve(entry.target);
-				decodeText(entry.target.querySelector('.work-detail__label-text'));
+				playText(entry.target.querySelector('.work-detail__label-text'));
 			}
 		}, { root: scroller, rootMargin: '0px 0px -15% 0px' })
 		: null;

@@ -1,4 +1,5 @@
 import { createPlaylistComponent, playlistTracksForWork } from './playlist-component-01.js';
+import { createHiddenWorks } from './works-hidden-01.js';
 import { createMusicCollections } from './music-collections-01.js';
 import { createSignalView, isSignalSoundOn, onSignalSoundChange, setSignalSound, settleSignalSound, signalSoundLevel } from './works-signal-01.js';
 
@@ -124,8 +125,13 @@ function workStyles(work) {
 		: [];
 }
 
+// A genre that no Work carries itself (TECHNO) stands for its sub-genres: slug -> their slugs, from the FILTER.
+const styleIncludes = new Map();
+
 function styleSlugs(work) {
-	return workStyles(work).map((style) => style.slug);
+	const own = workStyles(work).map((style) => style.slug);
+	const genres = [...styleIncludes].filter(([slug, below]) => !own.includes(slug) && own.some((style) => below.includes(style)));
+	return [...own, ...genres.map(([slug]) => slug)];
 }
 
 function workTypes(work) {
@@ -947,6 +953,7 @@ function dimensionControlModel(controlsRoot, dimension, allLabel) {
 		const label = input.closest(`[data-work-${dimension}-option]`)?.textContent?.trim() || slug;
 		labels.set(slug, label);
 		order.push(slug);
+		if (dimension === 'style' && input.dataset.workIncludes) styleIncludes.set(slug, input.dataset.workIncludes.split(' '));
 	}
 	return { labels, order };
 }
@@ -968,6 +975,10 @@ function syncDimensionControl(state, dimension, viewWorks, value) {
 			available.add(item.slug);
 			if (item.label.trim()) labels.set(item.slug, item.label.trim());
 		}
+	}
+
+	if (dimension === 'style') {
+		for (const slug of viewWorks.flatMap(styleSlugs)) if (labels.has(slug)) available.add(slug);
 	}
 
 	const selected = multiValues(value);
@@ -1038,7 +1049,8 @@ function renderView(state, view) {
 	state.styles[view] = style;
 	state.types[view] = type;
 	const matchingWorks = viewWorks.filter((work) => matchesFilters(work, role, style, type, state.query));
-	const orderedWorks = sortWorks(matchingWorks, sort);
+	const sortedWorks = sortWorks(matchingWorks, sort);
+	const orderedWorks = state.hidden ? state.hidden.order(sortedWorks, sort) : sortedWorks;
 	const roleLabel = multiLabel(role, state.roleLabels, 'ALL ROLES');
 	const extra = extraFilter(style, type, multiLabel(style, state.styleLabels, 'ALL STYLES'), multiLabel(type, state.typeLabels, 'ALL TYPES'), state.query);
 	const rendered = state.signal
@@ -1137,7 +1149,7 @@ function renderSignalView(state, orderedWorks, view, sort, role, style, roleLabe
 		const root = createEmptyState(view, role, style, roleLabel, styleLabel);
 		return { root, mount() {}, destroy() {} };
 	}
-	const signal = createSignalView({ works: orderedWorks, view, display: state.display, grouped, helpers: signalHelpers });
+	const signal = createSignalView({ works: orderedWorks, view, display: state.display, grouped, helpers: signalHelpers, hooks: state.hidden });
 	if (view === 'music') return renderMusicView(orderedWorks, state.player, role, style, roleLabel, styleLabel, signal);
 	// No .works-view classes here: the legacy card-grid rules must not reach the signal views.
 	signal.root.dataset.workView = view;
@@ -1375,6 +1387,7 @@ function syncSignalBar(state, view, role, style, type, visibleCount) {
 		button.setAttribute('aria-pressed', String(button.dataset.workDisplay === state.display));
 	}
 	state.directory.dataset.activeWorkDisplay = state.display;
+	state.hidden?.sync();
 }
 
 export function setWorksDisplay(directory, display, options = {}) {
@@ -1760,6 +1773,7 @@ export function initializeWorksMultiView(directory, options = {}) {
 		display: options.signal === true ? rememberedSignalDisplay() : 'covers',
 		activeCleanup() {},
 		controller: null,
+		hidden: null,
 	};
 	const onDirectoryClick = (event) => {
 		const button = event.target instanceof Element ? event.target.closest('[data-work-filters-clear]') : null;
@@ -1794,6 +1808,7 @@ export function initializeWorksMultiView(directory, options = {}) {
 		destroy() {
 			if (destroyed) return;
 			destroyed = true;
+			state.hidden?.destroy();
 			state.activeCleanup();
 			state.activeCleanup = () => {};
 			directory.removeEventListener('click', onDirectoryClick);
@@ -1805,6 +1820,8 @@ export function initializeWorksMultiView(directory, options = {}) {
 		},
 	};
 	state.controller = controller;
+	// Portal only: Works a visitor has found stay in the list, the filters and the search for the whole visit.
+	if (state.signal && options.hidden) state.hidden = createHiddenWorks({ state, render: renderView, config: options.hidden });
 	const initialView = normalizeView(options.initialView);
 	const initialDetail = options.preserveInitialMarkup === true && !state.signal
 		? hydrateViewStateWithoutRendering(state, initialView)
