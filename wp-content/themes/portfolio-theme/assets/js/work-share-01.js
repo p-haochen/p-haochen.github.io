@@ -2,7 +2,7 @@
  * SHARE for Work Details (Portal panel and Direct /works/<slug>/).
  *
  * Draws a 1080×1920 Story card (blurred cover backdrop, cover, category / year,
- * title, site mark) on a canvas and offers it through the device share sheet
+ * title, the site owner's roles and name, site mark) on a canvas and offers it through the device share sheet
  * (Web Share API with files), so it can be posted to an Instagram Story or any
  * other app. Where file sharing is unavailable the card can be saved and the
  * link copied. No third-party SDK and no network request beyond the cover image.
@@ -11,6 +11,7 @@
 const ROOT_SELECTOR = '.work-detail';
 const CARD_WIDTH = 1080;
 const CARD_HEIGHT = 1920;
+const CARD_MARGIN = 96;
 const COLORS = Object.freeze({
 	canvas: '#0b0c0f',
 	ink: '#f0eee8',
@@ -41,8 +42,9 @@ function readSource(root) {
 			title: data.title.trim() || document.title,
 			category: typeof data.category === 'string' ? data.category.trim().toUpperCase() : '',
 			year: typeof data.year === 'string' ? data.year.trim() : '',
-			// Roles credited to PO HAO CHEN in this Work's Credits (may be empty).
+			// The site owner's roles, from the Work's Credits or else its ROLE field (may be empty).
 			roles: Array.isArray(data.roles) ? data.roles.filter((role) => typeof role === 'string' && role.trim() !== '').map((role) => role.trim()) : [],
+			person: typeof data.person === 'string' ? data.person.trim() : '',
 			cover,
 		};
 	} catch {
@@ -51,10 +53,10 @@ function readSource(root) {
 }
 
 // The page shows the cover at its on-screen size; the Story card draws it up to
-// the card column (CARD_WIDTH less two 120px margins), so take the smallest
+// the card column (CARD_WIDTH less its two margins), so take the smallest
 // srcset file that is at least that wide instead of whatever the page loaded.
 function storyCoverSource(image) {
-	const minimumWidth = CARD_WIDTH - 240;
+	const minimumWidth = CARD_WIDTH - CARD_MARGIN * 2;
 	let fitting = null;
 	let largest = null;
 	for (const candidate of (image.getAttribute('srcset') ?? '').split(',')) {
@@ -166,11 +168,52 @@ function wrapLines(context, text, maxWidth, maxLines, units = null) {
 	return { lines: kept, overflow: true };
 }
 
-function containRect(image, boxX, boxY, boxW, boxH) {
-	const scale = Math.min(boxW / image.naturalWidth, boxH / image.naturalHeight);
-	const width = Math.round(image.naturalWidth * scale);
-	const height = Math.round(image.naturalHeight * scale);
-	return { x: Math.round(boxX + (boxW - width) / 2), y: boxY, width, height };
+const CREDIT_STYLES = Object.freeze({
+	role: { weight: 400, color: 'rgba(240, 238, 232, 0.62)' },
+	name: { weight: 500, color: COLORS.ink },
+});
+
+/**
+ * One credit, "role / role / role name": broken only between roles, the slash
+ * staying at the line end so the list reads on, the name never apart from the
+ * last role.
+ */
+function layoutCredit(context, roles, person, maxWidth, sans) {
+	let result = { lines: [], size: 0 };
+	if (roles.length === 0) return result;
+	// "KEYS / SYNTH" is one role: close it up so its slash is not read as a separator.
+	const labels = roles.length > 1 ? roles.map((role) => role.replace(/\s*\/\s*/g, '/')) : roles;
+	for (const [size, maxLines] of [[36, 2], [34, 3], [32, 4], [30, 5], [28, 6]]) {
+		const fonts = {
+			role: `${CREDIT_STYLES.role.weight} ${size}px ${sans}`,
+			name: `${CREDIT_STYLES.name.weight} ${size}px ${sans}`,
+		};
+		const measure = (text, kind) => {
+			context.font = fonts[kind];
+			return context.measureText(text).width;
+		};
+		const gap = Math.round(size * 0.4);
+		const nameWidth = person ? gap + measure(person, 'name') : 0;
+		const lines = [''];
+		labels.forEach((label, index) => {
+			const last = index === labels.length - 1;
+			const text = last ? label : `${label} /`;
+			const line = lines[lines.length - 1];
+			const joined = line === '' ? text : `${line} ${text}`;
+			if (line === '' || measure(joined, 'role') + (last ? nameWidth : 0) <= maxWidth) lines[lines.length - 1] = joined;
+			else lines.push(text);
+		});
+		result = {
+			size,
+			lines: lines.map((text, index) => {
+				const runs = [{ text, kind: 'role', font: fonts.role, x: 0 }];
+				if (person && index === lines.length - 1) runs.push({ text: person, kind: 'name', font: fonts.name, x: measure(text, 'role') + gap });
+				return { runs };
+			}),
+		};
+		if (lines.length <= maxLines) return result;
+	}
+	return result;
 }
 
 function drawBackdrop(context, image) {
@@ -208,7 +251,7 @@ async function drawCard(source, root) {
 		await Promise.allSettled([
 			document.fonts.load(`700 76px ${sans}`, source.title),
 			document.fonts.load(`600 30px ${sans}`, 'PO HAO CHEN MUSIC 0123456789'),
-			document.fonts.load(`500 26px ${sans}`, source.roles.join(' / ') || 'PO HAO CHEN'),
+			...[400, 500].map((weight) => document.fonts.load(`${weight} 32px ${sans}`, `${source.roles.join(' / ')} ${source.person}`)),
 		]);
 	}
 	const image = await loadImage(source.cover);
@@ -219,87 +262,108 @@ async function drawCard(source, root) {
 	if (!context) throw new Error('Canvas unavailable');
 	drawBackdrop(context, image);
 
-	const margin = 120;
+	const margin = CARD_MARGIN;
 	const column = CARD_WIDTH - margin * 2;
-	let y = 230;
+	context.textBaseline = 'alphabetic';
+	context.textAlign = 'left';
 
-	// Cover: full image, never cropped (the site's media rule).
+	// Title: one line if a slightly smaller size allows it, else two, three at most.
+	const setTitle = (px, maxLines) => {
+		context.font = `700 ${px}px ${sans}`;
+		const wrapped = wrapLines(context, source.title, column, maxLines, titleTokens(context, source.title, column));
+		return { ...wrapped, size: px };
+	};
+	const title = [[80, 1], [76, 1], [72, 1], [68, 1], [80, 2], [76, 2], [72, 2], [68, 2], [64, 2], [60, 2], [60, 3], [56, 3], [52, 3]]
+		.reduce((found, [px, maxLines]) => (found && !found.overflow ? found : setTitle(px, maxLines)), null);
+	const { size } = title;
+	const titleLine = Math.round(size * 1.24);
+	const credits = layoutCredit(context, source.roles, source.person, column, sans);
+	const creditLine = Math.round(credits.size * 1.55);
+
+	// The cover and its text are one block, centred between the top and the footer rule,
+	// so a wide cover leaves no hole under the title.
+	const top = 170;
+	const ruleY = CARD_HEIGHT - 268;
+	const eyebrowSpace = 92;
+	const titleSpace = 34 + title.lines.length * titleLine;
+	const creditsSpace = credits.lines.length > 0 ? 26 + credits.lines.length * creditLine : 0;
+	const textHeight = eyebrowSpace + titleSpace + creditsSpace;
+	const available = ruleY - 72 - top;
+	let width = 0;
+	let height = 0;
 	if (image) {
-		const rect = containRect(image, margin, y, column, column);
+		// Full image, never cropped (the site's media rule); a tall one keeps to the text's left edge.
+		const scale = Math.min(column / image.naturalWidth, Math.min(1080, available - textHeight) / image.naturalHeight);
+		width = Math.round(image.naturalWidth * scale);
+		height = Math.round(image.naturalHeight * scale);
+	}
+	let y = top + Math.max(0, Math.round((available - height - textHeight) / 2));
+
+	if (image) {
 		context.save();
 		context.shadowColor = 'rgba(0, 0, 0, 0.6)';
 		context.shadowBlur = 90;
 		context.shadowOffsetY = 36;
 		context.fillStyle = COLORS.canvas;
-		context.fillRect(rect.x, rect.y, rect.width, rect.height);
+		context.fillRect(margin, y, width, height);
 		context.restore();
-		context.drawImage(image, rect.x, rect.y, rect.width, rect.height);
+		context.drawImage(image, margin, y, width, height);
 		context.strokeStyle = COLORS.line;
 		context.lineWidth = 2;
-		context.strokeRect(rect.x + 1, rect.y + 1, rect.width - 2, rect.height - 2);
-		y = rect.y + rect.height;
-	} else {
-		y += 120;
+		context.strokeRect(margin + 1, y + 1, width - 2, height - 2);
+		y += height;
 	}
 
 	// Eyebrow: CATEGORY —— YEAR, as on the Work Detail.
-	y += 96;
-	context.textBaseline = 'alphabetic';
-	context.textAlign = 'left';
+	y += eyebrowSpace;
 	context.font = `600 28px ${sans}`;
 	setSpacing(context, '6px');
-	context.fillStyle = COLORS.ember;
+	context.fillStyle = 'rgba(240, 238, 232, 0.72)';
 	let x = margin;
 	if (source.category) {
 		context.fillText(source.category, x, y);
-		x += context.measureText(source.category).width + 26;
+		x += context.measureText(source.category).width + 20;
 	}
 	if (source.category && source.year) {
-		context.fillStyle = 'rgba(237, 102, 28, 0.6)';
-		context.fillRect(x, y - 10, 64, 2);
-		x += 64 + 26;
 		context.fillStyle = COLORS.ember;
+		context.fillRect(x, y - 11, 64, 2);
+		x += 64 + 26;
+		context.fillStyle = 'rgba(240, 238, 232, 0.72)';
 	}
 	if (source.year) context.fillText(source.year, x, y);
 	setSpacing(context, '0px');
 
-	// Title: up to three lines, a size step down for long titles.
-	y += 44;
-	let size = 80;
-	let wrapped;
-	do {
-		context.font = `700 ${size}px ${sans}`;
-		wrapped = wrapLines(context, source.title, column, 3, titleTokens(context, source.title, column));
-		if (!wrapped.overflow && wrapped.lines.length <= 2) break;
-		size -= 8;
-	} while (size >= 60);
+	y += 34;
+	context.font = `700 ${size}px ${sans}`;
 	context.fillStyle = COLORS.ink;
-	const lineHeight = Math.round(size * 1.2);
-	for (const line of wrapped.lines) {
-		y += lineHeight;
-		context.fillText(line, margin, y - Math.round(size * 0.2));
+	for (const line of title.lines) {
+		y += titleLine;
+		// 《 〈 【 carry empty space on their left: pull the line back so its ink starts at the margin.
+		const inset = TITLE_OPENERS.has(line[0]) ? Math.min(0, context.measureText(line).actualBoundingBoxLeft) : 0;
+		context.fillText(line, margin + inset, y - Math.round(size * 0.2));
 	}
 
-	// Footer: name, his roles in this Work's Credits (none when not credited), address.
-	const footerY = CARD_HEIGHT - 190;
+	// Who did what on this Work, right under its name.
+	if (credits.lines.length > 0) {
+		y += 26;
+		for (const line of credits.lines) {
+			y += creditLine;
+			for (const run of line.runs) {
+				context.font = run.font;
+				context.fillStyle = CREDIT_STYLES[run.kind].color;
+				context.fillText(run.text, margin + run.x, y - Math.round(credits.size * 0.35));
+			}
+		}
+	}
+
+	// Footer: whose site this is.
+	const footerY = ruleY + 72;
 	context.fillStyle = COLORS.line;
-	context.fillRect(margin, footerY - 78, column, 2);
+	context.fillRect(margin, ruleY, column, 2);
 	context.font = `700 34px ${sans}`;
 	setSpacing(context, '7px');
 	context.fillStyle = COLORS.ink;
 	context.fillText('PO HAO CHEN', margin, footerY);
-	if (source.roles.length > 0) {
-		context.font = `500 26px ${sans}`;
-		setSpacing(context, '1px');
-		context.fillStyle = COLORS.ember;
-		// Wrap between roles, never inside one (a role wider than the line falls back to tokens()).
-		const roleUnits = source.roles.flatMap((role, index) => {
-			const unit = index < source.roles.length - 1 ? `${role} / ` : role;
-			return context.measureText(unit).width <= column ? [unit] : tokens(unit);
-		});
-		const roles = wrapLines(context, source.roles.join(' / '), column, 2, roleUnits);
-		roles.lines.forEach((line, index) => context.fillText(line, margin, footerY + 46 + index * 38));
-	}
 	setSpacing(context, '1px');
 	context.font = `500 28px ${sans}`;
 	context.fillStyle = COLORS.muted;
